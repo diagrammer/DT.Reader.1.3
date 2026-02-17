@@ -18,15 +18,15 @@ import java.util.stream.Collectors;
  */
 public class LocationDictionaryFromRawCrewDiagrams implements DictionaryDI<LocationDictionary> {
 
-    private final List<RawCrewDiagram> unitDiagrams;
+    private final List<RawCrewDiagram> crewDiagrams;
     private final List<CrewDiagramBodyBeans> beans;
     
-    public LocationDictionaryFromRawCrewDiagrams(List<RawCrewDiagram> unitDiagrams) {
-        this.unitDiagrams = unitDiagrams;
-        this.beans = unitDiagrams.
+    public LocationDictionaryFromRawCrewDiagrams(List<RawCrewDiagram> crewDiagrams) {
+        this.crewDiagrams = crewDiagrams;
+        this.beans = crewDiagrams.
                 stream().
-                map((unitDiagram) -> {
-                    return unitDiagram.getBody();
+                map((crewDiagram) -> {
+                    return crewDiagram.getBody();
                 }).
                 collect(Collectors.toList());
     }

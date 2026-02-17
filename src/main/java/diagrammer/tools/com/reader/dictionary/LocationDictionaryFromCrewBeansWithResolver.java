@@ -10,9 +10,9 @@ import diagrammer.tools.com.reader.diagram.crew.CrewDiagramBodyBeans;
 import diagrammer.tools.com.timeline.dictionary.di.DictionaryDI;
 import diagrammer.tools.com.timeline.dictionary.location.Location;
 import diagrammer.tools.com.timeline.dictionary.location.LocationDictionary;
-import java.net.MalformedURLException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
@@ -25,11 +25,15 @@ import org.apache.commons.lang3.StringUtils;
 public class LocationDictionaryFromCrewBeansWithResolver implements DictionaryDI<LocationDictionary> {
 
     private final List<CrewDiagramBodyBeans> beans;
-    private final String locationResolverUrl;
+    private final Map<String, String> tiplocAliases;
+    private final Set<String> unresolvedAlises;
 
-    public LocationDictionaryFromCrewBeansWithResolver(List<CrewDiagramBodyBeans> beans, String locationResolverUrl) throws MalformedURLException {
+    public LocationDictionaryFromCrewBeansWithResolver(List<CrewDiagramBodyBeans> beans,
+            Map<String, String> tiplocAliases,
+            Set<String> unresolvedAliases) {
         this.beans = beans;
-        this.locationResolverUrl = locationResolverUrl;
+        this.tiplocAliases = tiplocAliases;
+        this.unresolvedAlises = unresolvedAliases;
     }
 
     @Override
@@ -55,6 +59,12 @@ public class LocationDictionaryFromCrewBeansWithResolver implements DictionaryDI
                 distinct().
                 map((location) -> {
                     // Create a new Location object for each location
+                    if(tiplocAliases.containsKey(location)) {
+                        return new Location(location, tiplocAliases.get(location), "");
+                    }
+
+                    // If we have got this far, the alias was unresolved!
+                    unresolvedAlises.add(location);
                     return new Location(location, "", "");
                 }).
                 // and collect into a handy Map
