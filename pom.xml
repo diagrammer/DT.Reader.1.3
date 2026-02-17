@@ -14,7 +14,6 @@
         <dependency>
             <groupId>diagrammer.tools.com</groupId>
             <artifactId>DT.Core</artifactId>
-            <version>1.2.1-REDIS</version>
             <!-- Something is importing clashing org.apache.poi bits from somewhere -->
             <exclusions>
                 <exclusion>
