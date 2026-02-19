@@ -47,7 +47,7 @@ public class ConcreteUnitDiagramEventBuilder {
     private final LocationDictionary locationDictionary;
     private final UnitActivityDictionary activityDictionary;
     private final RouteDictionary routeDictionary;
-    
+
     private final Pattern timePattern;
     //private final UnitResourceDictionary unitResDictionary;
 
@@ -164,7 +164,7 @@ public class ConcreteUnitDiagramEventBuilder {
      * @return
      */
     public ConcreteUnitDiagramEventBuilder addEventTime(String eventTime) {
-        return ConcreteUnitDiagramEventBuilder.this.addEventTime(parseStringToLocalTime(eventTime));
+        return this.addEventTime(parseStringToLocalTime(eventTime));
     }
 
     /**
@@ -204,6 +204,22 @@ public class ConcreteUnitDiagramEventBuilder {
      *
      * @return
      */
+    public ConcreteUnitDiagramEvent bulidAndReset() {
+        var event = buildTimedEventEvent();
+        reset();
+
+        return event;
+    }
+
+    public ConcreteUnitDiagramEventBuilder clearEventTimes() {
+        this.eventTimes = new ArrayList<>();
+        return this;
+    }
+    
+    /**
+     * Retained for compatibility with CompleteUnitDiagramFactory
+     * @return 
+     */
     public ConcreteUnitDiagramEvent build() {
         ConcreteUnitDiagramEvent event = new ConcreteUnitDiagramEvent(activity,
                 location,
@@ -213,8 +229,38 @@ public class ConcreteUnitDiagramEventBuilder {
                 route,
                 mileage,
                 coupled);
-
+        
         reset();
+        
+        return event;
+    }
+
+    public ConcreteUnitDiagramEvent buildTimedEventEvent() {
+        ConcreteUnitDiagramEvent event = new ConcreteUnitDiagramEvent(activity,
+                location,
+                note,
+                eventTimes,
+                wttid,
+                route,
+                mileage,
+                coupled);
+        
+        eventTimes = new ArrayList();
+
+        return event;
+    }
+
+    public ConcreteUnitDiagramEvent buildActivityEvent() {
+        ConcreteUnitDiagramEvent event = new ConcreteUnitDiagramEvent(activity,
+                locationDictionary.getEmptyEntry(),
+                note,
+                List.of(),
+                "",
+                routeDictionary.getEmptyEntry(),
+                0.0F,
+                coupled);
+        
+        note = "";
 
         return event;
     }
@@ -234,7 +280,8 @@ public class ConcreteUnitDiagramEventBuilder {
 
         if (timeMatcher.find()) {
             int parsedHours = NumberUtils.toInt(timeMatcher.group(1));
-            int parsedMinutes = NumberUtils.toInt(timeMatcher.group(2));            if (parsedHours < 24 && parsedMinutes < 60) {
+            int parsedMinutes = NumberUtils.toInt(timeMatcher.group(2));
+            if (parsedHours < 24 && parsedMinutes < 60) {
                 hours = parsedHours;
                 minutes = parsedMinutes;
             } else {

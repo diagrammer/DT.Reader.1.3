@@ -177,4 +177,24 @@ public class UnitDiagramBodyBean {
 
         return StringUtils.defaultString(sb.toString());
     }
+    
+    public boolean hasWttid() {
+        return StringUtils.isNotBlank(wttid);
+    }
+    
+    public boolean hasArrival() {
+        return StringUtils.isNotBlank(arrival);
+    }
+    
+    public boolean hasDeparture() {
+        return StringUtils.isNotBlank(departure);
+    }
+    
+    public boolean hasDwell() {
+        return hasArrival() && hasDeparture();
+    }
+    
+    public boolean hasActivity() {
+        return StringUtils.isNotBlank(activityOrRoute);
+    }
 }
