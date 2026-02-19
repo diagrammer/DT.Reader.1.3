@@ -97,7 +97,7 @@ public class UpdatedCompleteUnitTimeLineFactory implements AbstractTimelineFacto
                 setMileage(firstBean.getMiles()).
                 setCoupled(firstBean.getCoupled());
 
-        return builder.build();
+        return builder.buildTimedEventEvent();
     }
 
     private ConcreteUnitDiagramEvent createMiddleEvent(UnitDiagramBodyBean middleBean) {
@@ -105,18 +105,17 @@ public class UpdatedCompleteUnitTimeLineFactory implements AbstractTimelineFacto
                 setActivity(middleBean.getActivityOrRoute()).
                 setNote(middleBean.getLocationOrNote());
 
-        return builder.build();
+        return builder.buildActivityEvent();
     }
 
     private ConcreteUnitDiagramEvent createArrivalEvent(UnitDiagramBodyBean lastBean) {
         builder.
                 setActivity("ARR").
                 setLocation(lastBean.getLocationOrNote()).addEventTime(lastBean.getArrival()).
-                setWttid(lastBean.getWttid()).
                 setMileage(lastBean.getMiles()).
                 setCoupled(lastBean.getCoupled());
 
-        return builder.build();
+        return builder.buildTimedEventEvent();
     }
 
     private ConcreteUnitDiagramEvent createArrivalActivityEvent(UnitDiagramBodyBean lastBean) {
@@ -124,6 +123,6 @@ public class UpdatedCompleteUnitTimeLineFactory implements AbstractTimelineFacto
                 setActivity(lastBean.getActivityOrRoute()).
                 setLocation(lastBean.getLocationOrNote());
 
-        return builder.build();
+        return builder.buildActivityEvent();
     }
 }
