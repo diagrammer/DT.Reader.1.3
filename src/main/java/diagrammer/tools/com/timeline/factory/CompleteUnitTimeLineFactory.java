@@ -34,7 +34,6 @@ import org.apache.logging.log4j.util.Strings;
  */
 public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<UnitTimeLine> {
     
-    private ConcreteUnitDiagramEventBuilder builder;
     private final Logger logger;
     
     private final UnitDiagramAlgBuilder algBuilder;
@@ -56,7 +55,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
         UnitActivityDictionary activityDictionaryB = new UnitActivityDictionaryHardCoded().createDictionary();
         RouteDictionary routeDictionaryB = new RouteDictionaryFromRawUnitDiagrams(rawUnitDiagrams, activityDictionaryB).createDictionary();
         
-        builder = new ConcreteUnitDiagramEventBuilder(locationDictionaryB, activityDictionaryB, routeDictionaryB);
+        ConcreteUnitDiagramEventBuilder builder = new ConcreteUnitDiagramEventBuilder(locationDictionaryB, activityDictionaryB, routeDictionaryB);
         
         // 1. Create a run of subLists to process
         List<UnitTimeLine> timeLines = rawUnitDiagrams.stream().map((rawUnitDiagram) -> {
@@ -67,7 +66,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
             List<List<UnitDiagramBodyBean>> forProcessing = findMovementEvents(rawUnitDiagram, positions);
 
             // Marshal up the Concrete events
-            List<ConcreteUnitDiagramEvent> eventBody = createConcreteEvents(forProcessing);
+            List<ConcreteUnitDiagramEvent> eventBody = createConcreteEvents(forProcessing, builder);
 
             // Create the TimeLine
             UnitTimeLine timeLine = new UnitTimeLine(rawUnitDiagram.getHeader(), eventBody);
@@ -163,7 +162,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
      * @param subLists
      * @return
      */
-    private List<ConcreteUnitDiagramEvent> createConcreteEvents(List<List<UnitDiagramBodyBean>> subLists) {
+    private List<ConcreteUnitDiagramEvent> createConcreteEvents(List<List<UnitDiagramBodyBean>> subLists, ConcreteUnitDiagramEventBuilder builder) {
         List<ConcreteUnitDiagramEvent> fullTimelineBody = subLists.stream().map((event) -> {
             UnitDiagramBodyBean firstBean = event.get(0);
             List<UnitDiagramBodyBean> midSection = event.subList(1, event.size() - 1);
@@ -172,23 +171,23 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
             List<ConcreteUnitDiagramEvent> events = new ArrayList<>();
 
             if (!Strings.isEmpty(firstBean.getDeparture())) {
-                ConcreteUnitDiagramEvent departureEvent = createDepartureEvent(firstBean);
+                ConcreteUnitDiagramEvent departureEvent = createDepartureEvent(firstBean, builder);
                 events.add(departureEvent);
             }
 
             List<ConcreteUnitDiagramEvent> middle = midSection.stream().map((middleBean) -> {
-                return createMiddleEvent(middleBean);
+                return createMiddleEvent(middleBean, builder);
             }).collect(Collectors.toList());
 
             events.addAll(middle);
 
             if (!Strings.isBlank(lastBean.getArrival())) {
-                ConcreteUnitDiagramEvent arrivalEvent = createArrivalEvent(lastBean);
+                ConcreteUnitDiagramEvent arrivalEvent = createArrivalEvent(lastBean, builder);
                 events.add(arrivalEvent);
             }
 
             // If the event happens to have an activity, create a seperate event for it
-            ConcreteUnitDiagramEvent arrivalActivityEvent = createArrivalActivityEvent(lastBean);
+            ConcreteUnitDiagramEvent arrivalActivityEvent = createArrivalActivityEvent(lastBean, builder);
 
             if (!StringUtils.isEmpty(lastBean.getActivityOrRoute())) {
                 events.add(arrivalActivityEvent);
@@ -203,7 +202,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
         return fullTimelineBody;
     }
 
-    private ConcreteUnitDiagramEvent createDepartureEvent(UnitDiagramBodyBean firstBean) {
+    private ConcreteUnitDiagramEvent createDepartureEvent(UnitDiagramBodyBean firstBean, ConcreteUnitDiagramEventBuilder builder) {
         builder.
                 setActivity("DEP").
                 setLocation(firstBean.getLocationOrNote()).
@@ -216,7 +215,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
         return builder.build();
     }
 
-    private ConcreteUnitDiagramEvent createMiddleEvent(UnitDiagramBodyBean middleBean) {
+    private ConcreteUnitDiagramEvent createMiddleEvent(UnitDiagramBodyBean middleBean, ConcreteUnitDiagramEventBuilder builder) {
         builder.
                 setActivity(middleBean.getActivityOrRoute()).
                 setLocation(middleBean.getLocationOrNote()). // Empty entry?
@@ -225,7 +224,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
         return builder.build();
     }
 
-    private ConcreteUnitDiagramEvent createArrivalEvent(UnitDiagramBodyBean lastBean) {
+    private ConcreteUnitDiagramEvent createArrivalEvent(UnitDiagramBodyBean lastBean, ConcreteUnitDiagramEventBuilder builder) {
         builder.
                 setActivity("ARR").
                 setLocation(lastBean.getLocationOrNote()).addEventTime(lastBean.getArrival()).
@@ -236,7 +235,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
         return builder.build();
     }
 
-    private ConcreteUnitDiagramEvent createArrivalActivityEvent(UnitDiagramBodyBean lastBean) {
+    private ConcreteUnitDiagramEvent createArrivalActivityEvent(UnitDiagramBodyBean lastBean, ConcreteUnitDiagramEventBuilder builder) {
         builder.
                 setActivity(lastBean.getActivityOrRoute()).
                 setLocation(lastBean.getLocationOrNote());
