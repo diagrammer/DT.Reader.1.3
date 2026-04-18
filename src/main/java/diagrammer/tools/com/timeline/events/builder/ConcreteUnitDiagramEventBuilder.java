@@ -52,6 +52,8 @@ public class ConcreteUnitDiagramEventBuilder {
     //private final UnitResourceDictionary unitResDictionary;
 
     private final Logger logger;
+    
+    private String lastSeenWttid;
 
     public ConcreteUnitDiagramEventBuilder(LocationDictionary locationDictionary,
             UnitActivityDictionary activityDictionary,
@@ -105,6 +107,7 @@ public class ConcreteUnitDiagramEventBuilder {
      * @return
      */
     public ConcreteUnitDiagramEventBuilder setWttid(String wttid) {
+        this.lastSeenWttid = wttid;
         this.wttid = wttid;
         return this;
     }
@@ -198,19 +201,6 @@ public class ConcreteUnitDiagramEventBuilder {
         return this;
     }
 
-    /**
-     * Builds the event using the current state and resets builder to initial
-     * state by calling reset()
-     *
-     * @return
-     */
-    public ConcreteUnitDiagramEvent bulidAndReset() {
-        var event = buildTimedEventEvent();
-        reset();
-
-        return event;
-    }
-
     public ConcreteUnitDiagramEventBuilder clearEventTimes() {
         this.eventTimes = new ArrayList<>();
         return this;
@@ -220,12 +210,12 @@ public class ConcreteUnitDiagramEventBuilder {
      * Retained for compatibility with CompleteUnitDiagramFactory
      * @return 
      */
-    public ConcreteUnitDiagramEvent build() {
+    public ConcreteUnitDiagramEvent buildAndReset() {
         ConcreteUnitDiagramEvent event = new ConcreteUnitDiagramEvent(activity,
                 location,
                 note,
                 eventTimes,
-                wttid,
+                "ARR".equals(activity.getDiagramActivity()) ? lastSeenWttid : wttid,
                 route,
                 mileage,
                 coupled);
@@ -234,37 +224,7 @@ public class ConcreteUnitDiagramEventBuilder {
         
         return event;
     }
-
-    public ConcreteUnitDiagramEvent buildTimedEventEvent() {
-        ConcreteUnitDiagramEvent event = new ConcreteUnitDiagramEvent(activity,
-                location,
-                note,
-                eventTimes,
-                wttid,
-                route,
-                mileage,
-                coupled);
-        
-        eventTimes = new ArrayList();
-
-        return event;
-    }
-
-    public ConcreteUnitDiagramEvent buildActivityEvent() {
-        ConcreteUnitDiagramEvent event = new ConcreteUnitDiagramEvent(activity,
-                locationDictionary.getEmptyEntry(),
-                note,
-                List.of(),
-                "",
-                routeDictionary.getEmptyEntry(),
-                0.0F,
-                coupled);
-        
-        note = "";
-
-        return event;
-    }
-
+    
     private LocalTime parseStringToLocalTime(String timeString) {
         /*String hours = StringUtils.left(timeString, 2);
         String minutes = StringUtils.right(timeString, 2);

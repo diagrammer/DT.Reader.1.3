@@ -29,10 +29,12 @@ public class CompleteUnitTimeLineFactoryTest {
 
         UnitDiagramAlgBuilder algBuilder = new UnitDiagramAlgBuilder().setDiagramLoader(new FetchFromDocX(PATH, "Just a loader"));
 
-        CompleteUnitTimeLineFactory factory = new CompleteUnitTimeLineFactory(algBuilder);
-        
+        var factory = new CompleteUnitTimeLineFactoryWithSegments(algBuilder);
+
         List<UnitTimeLine> unitTimeLines = factory.createTimeLines();
 
-        System.out.println(unitTimeLines.size());
+        unitTimeLines.forEach((t) -> {
+            System.out.println(t.toString());
+        });
     }
 }

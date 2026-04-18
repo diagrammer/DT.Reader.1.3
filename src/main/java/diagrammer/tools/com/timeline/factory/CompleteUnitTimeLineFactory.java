@@ -33,11 +33,11 @@ import org.apache.logging.log4j.util.Strings;
  * @author User
  */
 public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<UnitTimeLine> {
-    
+
     private final Logger logger;
-    
+
     private final UnitDiagramAlgBuilder algBuilder;
-    
+
     public CompleteUnitTimeLineFactory(UnitDiagramAlgBuilder algBuilder) {
         this.algBuilder = algBuilder;
         this.logger = LogManager.getLogger(CompleteUnitTimeLineFactory.class);
@@ -49,14 +49,14 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
 
         // 0. Create the Raw Diagrams
         List<RawUnitDiagram> rawUnitDiagrams = algBuilder.build().createDiagrams();
-        
+
         // Dictionaries
         LocationDictionary locationDictionaryB = new LocationDictionaryFromRawUnitDiagrams(rawUnitDiagrams).createDictionary();
         UnitActivityDictionary activityDictionaryB = new UnitActivityDictionaryHardCoded().createDictionary();
         RouteDictionary routeDictionaryB = new RouteDictionaryFromRawUnitDiagrams(rawUnitDiagrams, activityDictionaryB).createDictionary();
-        
+
         ConcreteUnitDiagramEventBuilder builder = new ConcreteUnitDiagramEventBuilder(locationDictionaryB, activityDictionaryB, routeDictionaryB);
-        
+
         // 1. Create a run of subLists to process
         List<UnitTimeLine> timeLines = rawUnitDiagrams.stream().map((rawUnitDiagram) -> {
             // Find out the indices of where the departure / arrival events occur
@@ -157,7 +157,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
     }
 
     /**
-     * Performs the actual creation of the ConcreteUnitDiagramEvents 
+     * Performs the actual creation of the ConcreteUnitDiagramEvents
      *
      * @param subLists
      * @return
@@ -212,7 +212,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
                 setMileage(firstBean.getMiles()).
                 setCoupled(firstBean.getCoupled());
 
-        return builder.build();
+        return builder.buildAndReset();
     }
 
     private ConcreteUnitDiagramEvent createMiddleEvent(UnitDiagramBodyBean middleBean, ConcreteUnitDiagramEventBuilder builder) {
@@ -221,7 +221,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
                 setLocation(middleBean.getLocationOrNote()). // Empty entry?
                 setCoupled(middleBean.getCoupled());
 
-        return builder.build();
+        return builder.buildAndReset();
     }
 
     private ConcreteUnitDiagramEvent createArrivalEvent(UnitDiagramBodyBean lastBean, ConcreteUnitDiagramEventBuilder builder) {
@@ -232,7 +232,7 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
                 setMileage(lastBean.getMiles()).
                 setCoupled(lastBean.getCoupled());
 
-        return builder.build();
+        return builder.buildAndReset();
     }
 
     private ConcreteUnitDiagramEvent createArrivalActivityEvent(UnitDiagramBodyBean lastBean, ConcreteUnitDiagramEventBuilder builder) {
@@ -240,6 +240,6 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
                 setActivity(lastBean.getActivityOrRoute()).
                 setLocation(lastBean.getLocationOrNote());
 
-        return builder.build();
+        return builder.buildAndReset();
     }
 }
