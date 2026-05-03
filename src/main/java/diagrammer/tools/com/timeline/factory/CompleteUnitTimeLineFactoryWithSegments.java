@@ -6,6 +6,7 @@
 package diagrammer.tools.com.timeline.factory;
 
 import diagrammer.tools.com.diagram.UnitTimeLine;
+import diagrammer.tools.com.diagramset.UnitDiagramSet;
 import diagrammer.tools.com.reader.algorithm.builder.UnitDiagramAlgBuilder;
 import diagrammer.tools.com.reader.diagram.unit.RawUnitDiagram;
 import diagrammer.tools.com.reader.diagram.unit.UnitDiagramBodyBean;
@@ -32,7 +33,7 @@ import org.apache.logging.log4j.util.Strings;
  *
  * @author User
  */
-public class CompleteUnitTimeLineFactoryWithSegments implements AbstractTimelineFactory<UnitTimeLine> {
+public class CompleteUnitTimeLineFactoryWithSegments {
 
     private final Logger logger;
 
@@ -42,20 +43,21 @@ public class CompleteUnitTimeLineFactoryWithSegments implements AbstractTimeline
         this.algBuilder = algBuilder;
         this.logger = LogManager.getLogger(CompleteUnitTimeLineFactoryWithSegments.class);
     }
+    
+    
 
-    @Override
-    public List<UnitTimeLine> createTimeLines() {
+    public List<UnitDiagramSet> createTimeLines() {
         logger.info("Creating Unit Timelines from Diagrams");
 
         // 0. Create the Raw Diagrams
         List<RawUnitDiagram> rawUnitDiagrams = algBuilder.build().createDiagrams();
 
         // Dictionaries
-        LocationDictionary locationDictionaryB = new LocationDictionaryFromRawUnitDiagrams(rawUnitDiagrams).createDictionary();
-        UnitActivityDictionary activityDictionaryB = new UnitActivityDictionaryHardCoded().createDictionary();
-        RouteDictionary routeDictionaryB = new RouteDictionaryFromRawUnitDiagrams(rawUnitDiagrams, activityDictionaryB).createDictionary();
+        LocationDictionary locationDictionary = new LocationDictionaryFromRawUnitDiagrams(rawUnitDiagrams).createDictionary();
+        UnitActivityDictionary activityDictionary = new UnitActivityDictionaryHardCoded().createDictionary();
+        RouteDictionary routeDictionary = new RouteDictionaryFromRawUnitDiagrams(rawUnitDiagrams, activityDictionary).createDictionary();
 
-        ConcreteUnitDiagramEventBuilder builder = new ConcreteUnitDiagramEventBuilder(locationDictionaryB, activityDictionaryB, routeDictionaryB);
+        ConcreteUnitDiagramEventBuilder builder = new ConcreteUnitDiagramEventBuilder(locationDictionary, activityDictionary, routeDictionary);
 
         // 1. Create a run of subLists to process
         List<UnitTimeLine> timeLines = rawUnitDiagrams.stream().map((rawUnitDiagram) -> {
@@ -91,20 +93,10 @@ public class CompleteUnitTimeLineFactoryWithSegments implements AbstractTimeline
                     segmentNo++;
                     event.setSegmentNumber(segmentNo);
                 }
-
-                System.out.println("AFTER SET EVENT: " + event);
-            }
-
-            for (ConcreteUnitDiagramEvent e : timeline.getBody()) {
-                System.out.println(
-                        "BODY CHECK id=" + System.identityHashCode(e)
-                        + " seg=" + e.getSegmentNumber()
-                        + " text=" + e
-                );
             }
         }
 
-        return timeLines;
+        return List.of(new UnitDiagramSet(timeLines));
     }
 
     /**

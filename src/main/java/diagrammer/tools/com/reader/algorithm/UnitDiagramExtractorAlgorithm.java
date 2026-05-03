@@ -10,11 +10,13 @@ import diagrammer.tools.com.reader.marshaller.Marshaller;
 import diagrammer.tools.com.reader.factory.RawUnitDiagramFactory;
 import diagrammer.tools.com.reader.parsing.splitting.DiagramSplitter;
 import diagrammer.tools.com.reader.di.DiagramLoader;
+import diagrammer.tools.com.reader.di.DiagramLoaderResult;
 import diagrammer.tools.com.reader.diagram.unit.UnitDiagramBodyBeans;
 import diagrammer.tools.com.reader.diagram.unit.RawUnitDiagram;
 import diagrammer.tools.com.reader.parsing.portion.DiagramPortionExtractor;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.apache.commons.lang3.NotImplementedException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.message.MapMessage;
@@ -65,11 +67,23 @@ public class UnitDiagramExtractorAlgorithm {
      * @return 
      */
     
+    private DiagramLoaderResult diagramLoaderResult;
+    
     public List<RawUnitDiagram> createDiagrams() {
         logger.info("Algorithm begins for units");
         
         // Step one
-        List<String> diagLines = diagramLoader.fetchDiagrams();
+        List<String> diagLines;
+        
+        try {
+            diagramLoaderResult = diagramLoader.load();
+            diagLines = diagramLoaderResult.lines();
+        } catch (NotImplementedException e) {
+            // Use legacy method for now
+            logger.warn("Using legacy DiagramLoader::fetchDiagrams method!");
+            diagLines = diagramLoader.fetchDiagrams();
+        }
+        
         logger.info("Diagrams fetched");
         
         // Step Two
@@ -102,6 +116,10 @@ public class UnitDiagramExtractorAlgorithm {
         
         // Et voila! (No diacritics due to Brexit :()
         return rawDiagrams;
+    }
+    
+    public DiagramLoaderResult getDiagramLoaderResult() {
+        return diagramLoaderResult;
     }
     
     public MapMessage getConfigurationLogMessage() {

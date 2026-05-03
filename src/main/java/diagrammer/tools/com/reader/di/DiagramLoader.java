@@ -6,6 +6,7 @@
 package diagrammer.tools.com.reader.di;
 
 import java.util.List;
+import org.apache.commons.lang3.NotImplementedException;
 
 /**
  *  Dependency injector for fetching diagrams
@@ -17,6 +18,15 @@ public interface DiagramLoader {
      * @return 
      */
     public List<String> fetchDiagrams();
+    
+
+    /**
+     * New primary method
+     * @return 
+     */
+    default DiagramLoaderResult load() {
+        throw new NotImplementedException("Please impement me!!");
+    };
     
     /**
      * A simple descriptor for logging configuration info

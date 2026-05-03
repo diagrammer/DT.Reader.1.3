@@ -5,6 +5,7 @@
 package diagrammer.tools.com.timeline.factory;
 
 import diagrammer.tools.com.diagram.UnitTimeLine;
+import diagrammer.tools.com.diagramset.UnitDiagramSet;
 import diagrammer.tools.com.reader.algorithm.builder.UnitDiagramAlgBuilder;
 import diagrammer.tools.com.reader.config.DTReaderConfig;
 import diagrammer.tools.com.reader.di.FetchFromDocX;
@@ -31,7 +32,7 @@ public class CompleteUnitTimeLineFactoryTest {
 
         var factory = new CompleteUnitTimeLineFactoryWithSegments(algBuilder);
 
-        List<UnitTimeLine> unitTimeLines = factory.createTimeLines();
+        List<UnitTimeLine> unitTimeLines = factory.createTimeLines().getFirst().getTimelines();
 
         unitTimeLines.forEach((t) -> {
             System.out.println(t.toString());

@@ -54,6 +54,8 @@ public class ConcreteUnitDiagramEventBuilder {
     private final Logger logger;
     
     private String lastSeenWttid;
+    private LocalTime previousEventTime = LocalTime.of(0, 0);
+    private Integer dayOffset = 0;
 
     public ConcreteUnitDiagramEventBuilder(LocationDictionary locationDictionary,
             UnitActivityDictionary activityDictionary,
@@ -98,6 +100,14 @@ public class ConcreteUnitDiagramEventBuilder {
      * @return
      */
     public ConcreteUnitDiagramEventBuilder addEventTime(LocalTime eventTime) {
+        if(previousEventTime == null) {
+            this.previousEventTime = eventTime;
+        } else {
+            if(eventTime.isBefore(previousEventTime)) {
+                this.dayOffset++;
+            }
+        }
+        
         this.eventTimes.add(eventTime);
         return this;
     }
@@ -215,6 +225,7 @@ public class ConcreteUnitDiagramEventBuilder {
                 location,
                 note,
                 eventTimes,
+                dayOffset,
                 "ARR".equals(activity.getDiagramActivity()) ? lastSeenWttid : wttid,
                 route,
                 mileage,

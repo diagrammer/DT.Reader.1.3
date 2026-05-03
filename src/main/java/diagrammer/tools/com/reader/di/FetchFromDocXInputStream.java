@@ -5,9 +5,6 @@
  */
 package diagrammer.tools.com.reader.di;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -24,11 +21,13 @@ import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 public class FetchFromDocXInputStream implements DiagramLoader {
 
     private final InputStream fileStream;
+    private final String filename;
     private final Logger logger;
     private final String description;
     
-    public FetchFromDocXInputStream(InputStream fileStream, String description) {
+    public FetchFromDocXInputStream(InputStream fileStream, String filename, String description) {
         this.fileStream = fileStream;
+        this.filename = filename;
         this.logger = LogManager.getLogger(FetchFromDocXInputStream.class);
         this.description = description;
     }
@@ -38,7 +37,7 @@ public class FetchFromDocXInputStream implements DiagramLoader {
         List<XWPFParagraph> paragraphs; // Raw Word paragraphs
         List<String> diagLines = new ArrayList<>(); // Array for reading the paragraph contents into
         
-        // First read everything into a List of Strins
+        // First read everything into a List of Strings
         try(fileStream) {            
             XWPFDocument document = new XWPFDocument(fileStream);
             paragraphs = document.getParagraphs();
@@ -61,5 +60,12 @@ public class FetchFromDocXInputStream implements DiagramLoader {
     @Override
     public String getDescription() {
         return description;
+    }
+    
+    @Override
+    public DiagramLoaderResult load() {
+        List<String> lines = fetchDiagrams();
+        
+        return new DiagramLoaderResult(filename, lines);
     }
 }
