@@ -82,6 +82,7 @@ public class CompleteUnitTimeLineFactoryWithSegments {
         for (UnitTimeLine timeline : timeLines) {
             String previousWttid = "";
             Integer segmentNo = 0;
+            Integer eventNo = 0;
 
             for (ConcreteUnitDiagramEvent event : timeline.getBody()) {
                 if (event.getWttid().isBlank() || event.getWttid().equals(previousWttid)) {
@@ -93,6 +94,9 @@ public class CompleteUnitTimeLineFactoryWithSegments {
                     segmentNo++;
                     event.setSegmentNumber(segmentNo);
                 }
+                
+                event.setDiagramEventNo(eventNo);
+                eventNo++;
             }
         }
 
@@ -218,6 +222,11 @@ public class CompleteUnitTimeLineFactoryWithSegments {
             // Now collapse into a sinle List<ConcreteUnitDiagramEvent>
             return events.stream();
         }).collect(Collectors.toList());
+        
+        // Apply a posiiton index for each event
+        for (int i = 0; i < fullTimelineBody.size(); i++) {
+            fullTimelineBody.get(i).setDiagramEventNo(i + 1);
+        }
 
         return fullTimelineBody;
     }
