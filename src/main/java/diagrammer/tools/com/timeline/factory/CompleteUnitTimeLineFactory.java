@@ -198,6 +198,11 @@ public class CompleteUnitTimeLineFactory implements AbstractTimelineFactory<Unit
             // Now collapse into a sinle List<ConcreteUnitDiagramEvent>
             return events.stream();
         }).collect(Collectors.toList());
+        
+        // Apply a posiiton index for each event
+        for (int i = 0; i < fullTimelineBody.size(); i++) {
+            fullTimelineBody.get(i).setDiagramEventNo(i + 1);
+        }
 
         return fullTimelineBody;
     }
