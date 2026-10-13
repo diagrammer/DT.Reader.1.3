@@ -201,13 +201,11 @@ public class ConcreteUnitDiagramEventBuilder {
 
     /**
      *
-     * @param sodMileage Start of day mileage for the diagram as Float
+     * @param mileageString Start of day mileage for the diagram as Float
      * @return
      */
-    public ConcreteUnitDiagramEventBuilder setMileage(String sodMileage) {
-        this.mileage = NumberUtils.isParsable(note)
-                ? Float.parseFloat(StringUtils.isEmpty(sodMileage) ? sodMileage : "0.0F")
-                : 0.0F;
+    public ConcreteUnitDiagramEventBuilder setMileage(String mileageString) {
+        this.mileage = NumberUtils.toFloat(mileageString, 0.0F);
         return this;
     }
 
