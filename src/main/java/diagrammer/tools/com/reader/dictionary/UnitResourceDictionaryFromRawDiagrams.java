@@ -31,7 +31,7 @@ public class UnitResourceDictionaryFromRawDiagrams implements DictionaryDI {
         Map<String, UnitResource> dictionary = rawUnitDiagrams.
                 stream().
                 map((diagram) -> {
-                    return diagram.getHeader().getTraction();
+                    return diagram.getHeader().getResource();
                 }).
                 distinct().
                 map((traction) -> {
