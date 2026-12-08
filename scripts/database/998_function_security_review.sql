@@ -4,7 +4,7 @@ WITH function_security AS (
         pg_get_userbyid(p.proowner) AS owner,
         p.prosecdef AS security_definer,
         has_function_privilege(
-            'app_runtime', p.oid, 'EXECUTE'
+            'dt_dev_runtime', p.oid, 'EXECUTE'
         ) AS runtime_execute,
         EXISTS (
             SELECT 1

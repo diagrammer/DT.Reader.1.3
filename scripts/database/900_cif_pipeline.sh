@@ -78,7 +78,7 @@ run_apply() {
         export PGPORT="$DT_DB_PORT"
         export PGDATABASE="$DT_DB_NAME"
         export PGUSER="$DT_DB_CIF_IMPORTER_USER"
-        export PGPASSFILE="$DT_CIF_CREDENTIALS/cif-importer.pgpass"
+        export PGPASSWORD="$(cat "$DT_CIF_CREDENTIALS/cif-importer-db-password")"
 
         echo "Database: $PGDATABASE"
         echo "User:     $PGUSER"
@@ -98,6 +98,8 @@ case "$MODE" in
         ;;
     UPDATE)
         echo "Applying UPDATE import"
+        # Java leaves the unzipped source file in the input area; file it with its parsed folder
+        attach_sources "$CIF_UPDATE_INPUT" "$CIF_UPDATE_OUTPUT"
         run_apply 201_Apply_Multi_Updates.sh "$DT_DB_NAME"
         ;;
 esac

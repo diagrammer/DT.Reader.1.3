@@ -93,12 +93,12 @@ cat <<NEXT
 Build complete. The login roles exist but have no passwords yet.
 NEXT
 
-if [[ -n "${DT_CIF_CREDENTIALS:-}" && -x "$SCRIPT_DIR/set_db_password.sh" ]]; then
+if [[ -n "${DT_CIF_CREDENTIALS:-}" && -x "$SCRIPT_DIR/004_set_db_password.sh" ]]; then
     read -rp "Set the runtime and importer passwords now? [y/N] " yn
     if [[ "$yn" == [yY] ]]; then
         export PGDATABASE="$DT_DB_NAME"
-        "$SCRIPT_DIR/set_db_password.sh" "$RUNTIME"  "$DT_CIF_CREDENTIALS/db-password"
-        "$SCRIPT_DIR/set_db_password.sh" "$IMPORTER" "$DT_CIF_CREDENTIALS/cif-importer-db-password"
+        "$SCRIPT_DIR/004_set_db_password.sh" "$RUNTIME"  "$DT_CIF_CREDENTIALS/db-password"
+        "$SCRIPT_DIR/004_set_db_password.sh" "$IMPORTER" "$DT_CIF_CREDENTIALS/cif-importer-db-password"
     fi
 fi
 echo "Done."

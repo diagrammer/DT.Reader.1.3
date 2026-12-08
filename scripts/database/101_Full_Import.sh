@@ -1,72 +1,51 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-export PGHOST="${DT_DB_HOST:?}"
-export PGPORT="${DT_DB_PORT:?}"
-export PGDATABASE="${DT_DB_NAME:?}"
-export PGUSER="${DT_DB_CIF_IMPORTER_USER:?}"
-
-PGPASSWORD="$(cat "${CREDENTIALS_DIRECTORY:?}/db-password")"
-export PGPASSWORD
-
-DATA_DIR="${DT_CIF_ROOT:?DT_CIF_ROOT is not set}/FULL"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/common/cif_import_common.sh"
+source "$SCRIPT_DIR/common/cif_paths.sh"
+ROOT="$CIF_FULL_OUTPUT"
 DB="${DT_DB_NAME:?DT_DB_NAME is not set}"
 
+init_import
+
+ROOT="$(realpath -e -- "$ROOT")"
+
+# Discover parsed FULL extract folders
+find "$ROOT" -mindepth 1 -maxdepth 1 -type d -print0 \
+    > "$WORK/folders"
+
+mapfile -d '' -t folders < "$WORK/folders"
+
+# Expect exactly one FULL extract
+[[ "${#folders[@]}" -eq 1 ]] || \
+    die "Expected one FULL extract folder, found ${#folders[@]}"
+
+DATA_DIR="${folders[0]}"
+
+validate_path "$DATA_DIR"
+
+[[ -f "$DATA_DIR/hd.csv" && -f "$DATA_DIR/import_report.json" ]] || \
+    die "Incomplete parsed folder: $DATA_DIR"
+
+echo "Selected FULL extract: $DATA_DIR"
+
+# Lookup the files
 LOC="$DATA_DIR/loc.csv"
 SCHED="$DATA_DIR/schedule.csv"
 EVENTS="$DATA_DIR/events.csv"
 HD="$DATA_DIR/hd.csv"
-
 for f in "$LOC" "$SCHED" "$EVENTS" "$HD"; do
-  [[ -f "$f" ]] || { echo "Missing file: $f" >&2; exit 1; }
+    [[ -f "$f" ]] || die "Missing file: $f"
 done
+EXTRACT_DATE="$(extract_date "$DATA_DIR")"
+FILE_HASH="$(read_hash "$DATA_DIR")"
+TMP_SQL="$WORK/full.sql"
 
-# Safety check:
-# This script requires all target tables to be empty.
-# Use the dedicated truncate/reset script before running this import.
-
-check_empty() {
-  local table="$1"
-  local count
-
-  count="$(psql -d "$DB" -t -A -c "SELECT COUNT(*) FROM $table;")"
-
-  if [[ "$count" -ne 0 ]]; then
-    echo "Table $table is not empty (row count: $count)" >&2
-    exit 1
-  fi
-  echo "✅ $table is empty..."
-}
-
-echo "🔍 Checking database $DB is empty..."
-
-check_empty "locations.locations"
-check_empty "locations.tiplocs_master"
-check_empty "locations.tiplocs_versions"
-check_empty "schedules.schedules"
-check_empty "schedules.station_events"
-check_empty "cif_import.station_events_tmp"
-check_empty "cif_import.stage_schedules_update"
-check_empty "cif_import.stage_station_events_update"
-
-echo "✅ Database is empty — safe to proceed"
-
-RAW_DATE="$(sed -n '2p' "$HD" | cut -d',' -f3)"
-[[ "$RAW_DATE" =~ ^[0-9]{6}$ ]] || {
-  echo "Invalid extract date in $HD: $RAW_DATE" >&2
-  exit 1
-}
-
-EXTRACT_DATE="20${RAW_DATE:4:2}-${RAW_DATE:2:2}-${RAW_DATE:0:2}"
-
-TMP_SQL="$(mktemp)"
-trap 'rm -f "$TMP_SQL"' EXIT
-
+# Create the SQL directly here
 cat > "$TMP_SQL" <<SQL
 \\set ON_ERROR_STOP on
-BEGIN;
 
-\\echo '🔹 Clearing existing data'
+\\echo '🔹 Loading full extract'
 
 \\echo '🔹 Loading locations from ${LOC} into locations.locations'
 \\copy locations.locations(record_id,tiploc,caps_id,nalco,nlc_check,tps_desc,stanox,pompcp,crs,capri_desc, new_tiploc) FROM '${LOC}' WITH (FORMAT csv, HEADER false)
@@ -151,12 +130,42 @@ JOIN schedules.schedules s
  AND s.start_date = e.start_date;
 
 \echo '=============================='
-\echo '🎉 Timetable DB setup complete'
+\echo '🎉 FULL SQL stage complete'
 \echo '=============================='
 
 
-COMMIT;
 SQL
 
-echo "Generated SQL: $TMP_SQL"
-psql -d "$DB" -f "$TMP_SQL"
+# Make sure we have a clean database
+cat > "$WORK/empty.sql" <<'SQL'
+LOCK TABLE locations.locations, locations.tiplocs_master, locations.tiplocs_versions,
+ schedules.schedules, schedules.station_events, cif_import.station_events_tmp,
+ cif_import.stage_schedules_update, cif_import.stage_station_events_update,
+ cif_import.stage_schedules_delete, cif_import.stage_locations_update IN ACCESS EXCLUSIVE MODE;
+DO $$
+DECLARE t regclass; occupied boolean;
+BEGIN
+ FOREACH t IN ARRAY ARRAY['locations.locations','locations.tiplocs_master','locations.tiplocs_versions',
+ 'schedules.schedules','schedules.station_events','cif_import.station_events_tmp',
+ 'cif_import.stage_schedules_update','cif_import.stage_station_events_update',
+ 'cif_import.stage_schedules_delete','cif_import.stage_locations_update']::regclass[] LOOP
+   EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s)', t) INTO occupied;
+   IF occupied THEN RAISE EXCEPTION 'Table % is not empty', t; END IF;
+ END LOOP;
+END $$;
+SQL
+
+# Create the audit record
+"$SCRIPT_DIR/common/Mark_Import_Applied.sh" "$FILE_HASH" > "$WORK/audit.sql"
+
+# Run as one giant transaction
+prepare_audit "$FILE_HASH" "$EXTRACT_DATE" F
+
+if ( apply_transaction "$FILE_HASH" "$WORK/empty.sql" "$TMP_SQL" ); then
+        move_parsed "$DATA_DIR" "$CIF_FULL_APPLIED"
+    else
+        move_parsed "$DATA_DIR" "$CIF_FULL_FAILED"
+        die "Full import $extract failed and was moved to $CIF_FULL_FAILED"
+fi
+
+

@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# 905_sim_nightly_update.sh [--run <dev|prod>]
+#
+# Simulates the nightly delivery. Each run takes the next file from Pending
+# (decided by the extract date in its HD record, line 1) and moves it to Released.
+#
+#   no arguments        only move Pending -> Released
+#   --run dev           also deliver a copy into the pipeline's update input folder
+#                       (unzipped if it is a .gz) and run 900_cif_pipeline.sh dev UPDATE.
+#                       If the pipeline fails, further runs pause until you
+#                       delete SIM_DIR/.sim-nightly.failed
+#
+# Run from cron every 5 minutes.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
+source "$SCRIPT_DIR/common/cif_import_common.sh"
+
+RUN=0; ENVIRONMENT=""
+if [[ "${1:-}" == "--run" ]]; then
+    RUN=1
+    ENVIRONMENT="${2:?Usage: $0 --run <dev|prod>}"
+    # Load configuration the same way 900_cif_pipeline.sh does
+    DT_CONFIG_DIR="${DT_CONFIG_DIR:-/srv/data/workspace/DT.App/DT.CifReader/config/}"
+    export DT_CONFIG_DIR
+    ENV_FILE="$DT_CONFIG_DIR/$ENVIRONMENT/pipeline.env"
+    [[ -f "$ENV_FILE" ]] || { echo "Missing environment file: $ENV_FILE" >&2; exit 1; }
+    set -a; source "$ENV_FILE"; set +a
+    export DT_CIF_PROPERTIES="$DT_CONFIG_DIR/cif-reader.properties"
+    source "$SCRIPT_DIR/common/cif_paths.sh"
+elif [[ $# -gt 0 ]]; then
+    echo "Usage: $0 [--run <dev|prod>]" >&2; exit 1
+fi
+
+SIM_DIR="${DT_SIM_DIR:-}"
+if [[ -z "$SIM_DIR" ]]; then
+    if [[ -n "${DT_CIF_ROOT:-}" ]]; then SIM_DIR="${DT_CIF_ROOT%/}/902-Simulation"
+    else SIM_DIR="/home/supershaun/workspace/CIF_Downloads/dev/902-Simulation"; fi
+fi
+PENDING="$SIM_DIR/Pending"
+RELEASED="$SIM_DIR/Released"
+FAILED="$SIM_DIR/.sim-nightly.failed"
+
+[[ -d "$PENDING" ]] || { echo "Pending folder not found: $PENDING" >&2; exit 1; }
+mkdir -p -- "$RELEASED"
+
+# Only one run at a time (held for the whole pipeline run too).
+# Not the same file as the pipeline's own CIF_LOCK_FILE, which 201 locks itself.
+exec 8>>"$SIM_DIR/.sim-nightly.lock"
+flock -n 8 || { log "Previous run still in progress - skipping"; exit 0; }
+
+if [[ $RUN -eq 1 && -e "$FAILED" ]]; then
+    log "Paused after an earlier failure. Fix it, then: rm $FAILED"
+    exit 0
+fi
+
+# Read the extract date from every pending file
+list=""
+for f in "$PENDING"/*; do
+    [[ -f "$f" ]] || continue
+    d="$(hd_file_date "$f")" || { echo "No valid HD record in: $f" >&2; exit 1; }
+    list+="$d|$(basename -- "$f")"$'\n'
+done
+[[ -n "$list" ]] || { log "Pending is empty - simulation finished"; exit 0; }
+
+sorted="$(printf '%s' "$list" | LC_ALL=C sort)"
+dups="$(cut -d'|' -f1 <<<"$sorted" | uniq -d)"
+[[ -z "$dups" ]] || { echo "More than one pending file has extract date: $dups" >&2; exit 1; }
+IFS='|' read -r next_date next <<<"$(sed -n 1p <<<"$sorted")"
+
+# Warn (but still release) if this isn't the day after the latest released file
+last_released=""
+for f in "$RELEASED"/*; do
+    [[ -f "$f" ]] || continue
+    d="$(hd_file_date "$f")" || continue
+    if [[ "$d" > "$last_released" ]]; then last_released="$d"; fi
+done
+if [[ -n "$last_released" ]]; then
+    expected="$(date -d "$last_released + 1 day" +%F)"
+    [[ "$next_date" == "$expected" ]] || log "WARNING: gap - expected $expected, releasing $next_date"
+fi
+
+[[ ! -e "$RELEASED/$next" ]] || { echo "Already in Released: $next" >&2; exit 1; }
+ind="$(hd_line "$PENDING/$next")"; ind="${ind:46:1}"
+mv -- "$PENDING/$next" "$RELEASED/$next"
+
+remaining="$(find "$PENDING" -maxdepth 1 -type f | wc -l)"
+log "Released $next (HD extract $next_date, indicator ${ind:-?}; $remaining remaining)"
+
+[[ $RUN -eq 1 ]] || exit 0
+
+# Deliver a copy into the pipeline's update input folder (Released keeps the original)
+mkdir -p -- "$CIF_UPDATE_INPUT"
+if [[ "$next" == *.gz ]]; then
+    dest="$CIF_UPDATE_INPUT/${next%.gz}"
+    gzip -dc -- "$RELEASED/$next" > "$dest" || { rm -f -- "$dest"; echo "Could not unzip $next" >&2; exit 1; }
+else
+    dest="$CIF_UPDATE_INPUT/$next"
+    cp -- "$RELEASED/$next" "$dest"
+fi
+log "Delivered $(basename -- "$dest") -> $CIF_UPDATE_INPUT"
+
+if bash "$SCRIPT_DIR/900_cif_pipeline.sh" "$ENVIRONMENT" UPDATE; then
+    log "Pipeline OK for extract $next_date"
+else
+    rc=$?
+    touch "$FAILED"
+    log "Pipeline FAILED (exit $rc) for extract $next_date - paused"
+    exit "$rc"
+fi

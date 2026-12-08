@@ -31,6 +31,7 @@ while IFS='|' read -r extract dir; do
     status="$(audit_status "$hash" "$extract" U)"
     if [[ "$status" == APPLIED ]]; then
         echo "Already applied: $extract"
+        move_parsed "$dir" "$CIF_UPDATE_APPLIED"
         continue
     fi
     [[ "$extract" == "$expected" ]] || die "Invalid sequence: expected $expected, found $extract ($dir)"
@@ -39,7 +40,14 @@ while IFS='|' read -r extract dir; do
     "$SCRIPT_DIR/203_Update_Import_Schedules.sh" "$dir" > "$WORK/schedules.sql"
     "$SCRIPT_DIR/common/Mark_Import_Applied.sh" "$hash" > "$WORK/audit.sql"
     prepare_audit "$hash" "$extract" U
-    apply_transaction "$hash" "$WORK/locations.sql" "$WORK/schedules.sql"
+    # apply_transaction reports failure with die (exit), so run it in a subshell
+    # to keep control here and file the folder under 04 or 05 either way.
+    if ( apply_transaction "$hash" "$WORK/locations.sql" "$WORK/schedules.sql" ); then
+        move_parsed "$dir" "$CIF_UPDATE_APPLIED"
+    else
+        move_parsed "$dir" "$CIF_UPDATE_FAILED"
+        die "Update $extract failed and was moved to $CIF_UPDATE_FAILED"
+    fi
     expected="$(date -d "$extract + 1 day" +%F)"
 done < "$WORK/sorted"
 echo "Finished available updates. Next expected date: $expected"

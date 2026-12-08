@@ -322,21 +322,22 @@ AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION app.cif_import_last_parsed_date()
-RETURNS DATE
-LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, pg_temp
-AS $$
+ RETURNS date
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
     SELECT MAX(extract_date)
     FROM cif_import.import_audit
-    WHERE status = 'PARSED'
+    WHERE status IN ('PARSED', 'APPLYING', 'APPLIED')
       AND update_ind IN ('F', 'U')
       AND extract_date >= (
           SELECT MAX(extract_date)
           FROM cif_import.import_audit
-          WHERE status = 'PARSED'
+          WHERE status IN ('PARSED', 'APPLYING', 'APPLIED')
             AND update_ind = 'F'
       );
-$$;
+$function$;
 
 CREATE OR REPLACE FUNCTION app.cif_import_last_full_date()
 RETURNS DATE
